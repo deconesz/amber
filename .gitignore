@@ -1,0 +1,26 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+*.log
+
+# PlatformIO / ESP32 generated files
+esp32/esteira_atuador/.pio/
+esp32/esteira_atuador/compile_commands.json
+esp32/esteira_atuador/.vscode/c_cpp_properties.json
+
+# Node-RED runtime cache & backups
+nodered/data/node_modules/
+nodered/data/.config.nodes.json
+nodered/data/.config.*.backup
+nodered/data/context/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
