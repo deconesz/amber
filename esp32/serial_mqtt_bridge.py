@@ -1,11 +1,9 @@
 """Ponte Serial <-> MQTT para o ESP32 da esteira (sem necessidade de Wi-Fi)."""
 
-import json
 import socket
 import sys
 import threading
 import time
-import unicodedata
 
 import paho.mqtt.client as mqtt
 import serial
@@ -13,44 +11,13 @@ import serial
 SERIAL_PORT = "COM15"
 BAUD_RATE = 115200
 # Usa o IP da placa de rede (não localhost) para evitar conflito com outro serviço na porta 1883 local
-MQTT_HOST = socket.gethostbyname(socket.gethostname()) or "10.129.226.102"
+MQTT_HOST = socket.gethostbyname(socket.gethostname()) or "10.129.224.152"
 MQTT_PORT = 1883
 
 TOPIC_COMANDO = "linha/esteira/comando"
-TOPIC_INSPECAO = "linha/inspecao"
 
 MAX_RECONNECT_ATTEMPTS = 5
 RECONNECT_BACKOFF_S = (2.0, 4.0, 6.0, 8.0, 10.0)
-
-NAO_CONFORME_VALS = {
-    "nao_conforme",
-    "naoconforme",
-    "reprovado",
-    "defeito",
-    "nok",
-    "0",
-    "false",
-}
-
-
-def normalize_text(text: str) -> str:
-    nfd = unicodedata.normalize("NFD", text.strip().lower())
-    without_accents = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
-    return "_".join(without_accents.split())
-
-
-def extract_inspection_status(raw_payload: str) -> str:
-    raw = raw_payload.strip()
-    if raw.startswith("{"):
-        try:
-            data = json.loads(raw)
-            if isinstance(data, dict):
-                for key in ("status", "resultado", "classe", "estado"):
-                    if key in data:
-                        return str(data[key])
-        except json.JSONDecodeError:
-            pass
-    return raw
 
 
 class SerialMqttBridge:
@@ -192,7 +159,7 @@ def main() -> int:
 
     def on_connect(client, userdata, flags, reason_code, properties=None):
         print(f"[MQTT] Conectado em {MQTT_HOST}:{MQTT_PORT} (rc={reason_code})", flush=True)
-        client.subscribe([(TOPIC_COMANDO, 1), (TOPIC_INSPECAO, 1)])
+        client.subscribe(TOPIC_COMANDO, qos=1)
 
     def on_message(client, userdata, msg):
         payload = msg.payload.decode("utf-8", errors="replace").strip()
@@ -202,10 +169,6 @@ def main() -> int:
             cmd = payload.upper()
             if cmd in ("LIGAR", "PARAR"):
                 bridge.send_to_esp32(cmd)
-        elif msg.topic == TOPIC_INSPECAO:
-            status = normalize_text(extract_inspection_status(payload))
-            if status in NAO_CONFORME_VALS:
-                bridge.send_to_esp32("PARAR")
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="bridge-serial-esp32")
     client.on_connect = on_connect

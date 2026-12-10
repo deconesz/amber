@@ -8,7 +8,7 @@ Documento de referência para alinhar o módulo de **Visão Computacional** com 
 
 | Parâmetro | Valor | Observação |
 | :--- | :--- | :--- |
-| **Host** | IP da máquina executando o Docker (`localhost` local / `mosquitto` dentro do Docker) | Rede local isolada |
+| **Host (IP do servidor A.M.B.E.R.)** | `10.129.224.152` | Rede local (confirmar se o DHCP mudou em outro dia) |
 | **Porta TCP (Visão / Python / ESP32)** | `1883` | MQTT padrão |
 | **Porta WebSocket (Esteira 3D)** | `9001` | Uso interno do navegador |
 | **Autenticação / TLS** | Desabilitados | Sem usuário/senha na rede local |
@@ -76,7 +76,7 @@ import json
 from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
-BROKER_HOST = "127.0.0.1"  # Trocar pelo IP do servidor A.M.B.E.R.
+BROKER_HOST = "10.129.224.152"  # IP do servidor A.M.B.E.R. na rede local
 BROKER_PORT = 1883
 TOPIC_VISAO = "linha/visao"
 
@@ -97,7 +97,8 @@ client.disconnect()
 
 ## 6. Checklist Rápido de Alinhamento com a Visão
 
-- [ ] Confirmar o IP do computador onde o Docker (`mosquitto`) vai rodar na rede local.
+- [x] IP do servidor `A.M.B.E.R.` na rede local: **`10.129.224.152`** (porta `1883`).
+- [ ] Confirmar que o firewall do Windows libera entrada na porta TCP `1883` na rede local.
 - [ ] Confirmar que a visão publica em **`linha/visao`** com **`class`**, **`timestamp`** e **`confidence`**.
 - [ ] Confirmar se os 9 rótulos (`black/red/white` × `triangle/square/circle`) batem exatamente com o modelo treinado.
 - [ ] Confirmar debounce/intervalo mínimo entre publicações para não contabilizar a mesma peça duas vezes sob a `CAM-01`.

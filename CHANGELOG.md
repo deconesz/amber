@@ -2,7 +2,7 @@
 
 **Base original:** `linha_montagem-v2.2`  
 **Estado atual:** `A.M.B.E.R.`
-**Data:** 07/12/2026
+**Data:** 10/12/2026
 
 Este documento resume **o que veio na versão `v2.2`**, **como o projeto está agora**, **por que cada mudança foi feita**, **o que foi preservado intacto** e **as pendências para fechar a integração**.
 
@@ -18,7 +18,7 @@ Este documento resume **o que veio na versão `v2.2`**, **como o projeto está a
 | **Áudio e feedback** | Nenhum som | **Motor de áudio industrial** via Web Audio API (estalo de relé no Start/Stop, zumbido suave contínuo do motor, buzina de intertravamento, bip de sensor, sons táteis nos botões) + botão global **MUDO** |
 | **Aba de testes** | `Simulador MQTT` com botões chapados verde/vermelho e visual antigo | Renomeada para **`Bancada de Testes`** com visual integrado ao SCADA (botões grafite com borda/barra lateral, grupos renomeados e stream de telemetria limpo) |
 | **Indicadores (`/analytics`)** | Cards simples sem filtros no histórico | Cards estilizados, barras de participação (`%`) nos tipos de peça (ocultas quando contagem = `0`), animação suave nos KPIs e **filtros + busca** na tabela de inspeções |
-| **Esteira 3D (`esteira-3d`)** | Página completa duplicada + 24 arquivos `.stl` de impressão 3D (~2,6 MB / 100k+ tris em cena) | **1 único `esteira.glb` otimizado** (`302,4 KB` / `16.754` tris) gerado dos `.stl` originais (sem peças internas ocultas, alumínio escovado + tampas em alumínio + 27 parafusos M4 Phillips + gravação `A.M.B.E.R.` no topo da caixa redutora + correia preta via `InstancedMesh` + fade-out suave nas peças), modo somente embutido, presets suaves (`Geral`, `CAM-01`, `Topo`) e alerta pulsante |
+| **Esteira 3D (`esteira-3d`)** | Página completa duplicada + 24 arquivos `.stl` de impressão 3D (~2,6 MB / 100k+ tris em cena) | **1 único `esteira.glb` otimizado** (`311,1 KB` / `17.200` tris) gerado dos `.stl` originais (preto fosco + destaques laranja `#ff6b1a`, 27 parafusos M4 Phillips, gravação `A.M.B.E.R.` no topo da caixa redutora, correia preta com 25 elos/pinos via `InstancedMesh`, velocidade calibrada para baixa rotação e fade-out suave), modo embutido, presets suaves (`Geral`, `CAM-01`, `Topo`) e alerta pulsante |
 | **Tamanho da pasta** | **`31,86 MB`** (com cache `.pio/` e `gearbox-source/` duplicado) | **`~570 KB`** (**−98,2%**), com `.gitignore` pronto para Git |
 | **Arquivos ausentes na cópia** | `docker-compose.yml` e `esp32/serial_mqtt_bridge.py` faltando na pasta de trabalho | **Restaurados** a partir da `v2.2` original |
 
@@ -68,15 +68,15 @@ Este documento resume **o que veio na versão `v2.2`**, **como o projeto está a
   - **Bancada de Testes (`/dashboard/simulador`):** renomeada de *Simulador MQTT*; grupos *Lançamento Manual de Peças*, *Testes de Inspeção & Automação* e *Telemetria da Linha*; badge `TX` em prata/branco (removendo amarelo antigo).
 
 ### C. `esteira-3d` (Modelo `esteira.glb` otimizado & interface embutida)
-- Substituídos os 24 arquivos `.stl` originais por **1 único arquivo `esteira-3d/public/models/esteira.glb` (`302,4 KB`, `16.754` triângulos)** preservando exatamente a geometria e montagem da esteira física, com eixo **Y para cima** e base apoiada em `Y = 0`:
-  - `estrutura` + `plugs_estrutura` + `tampas_pretas` (3 tampas, incluindo a 3ª tampa no lado da caixa redutora): acabamento em **alumínio escovado** procedural (`RoomEnvironment`), furos preenchidos rente à face e gravação antiga `printsbyjayy` removida e substituída por marcação a laser **`A.M.B.E.R. · 1:3 DRIVE UNIT`**.
-  - **27 parafusos M4 cabeça chata Phillips** (`Ø6,4 mm`, cinza metálico) encaixados nas 3 tampas (12), laterais da estrutura (7), traseira da caixa redutora (4) e laterais `±X` da caixa redutora (4).
-  - `transmissao`: eixos e pinhões visíveis em aço escuro (espaçadores internos ocultos removidos).
-  - `elo_esteira` e `pino_esteira`: renderizados como `InstancedMesh` (25 elos + 24 pinos em apenas 2 draw calls) em correia preta.
+- Substituídos os 24 arquivos `.stl` originais por **1 único arquivo `esteira-3d/public/models/esteira.glb` (`311,1 KB`, `17.200` triângulos)** preservando exatamente a geometria e montagem da esteira física, com eixo **Y para cima** e base apoiada em `Y = 0`:
+  - `estrutura` + `plugs_estrutura`: preto fosco acetinado (`#1d2129`), furos preenchidos rente à face, teto da caixa redutora fechado na medida exata (`71 × 40 mm`) e gravação antiga `printsbyjayy` substituída por **`A.M.B.E.R. · 1:3 DRIVE UNIT`**.
+  - `destaques_laranja`: 3 tampas laterais (`Retainer_Cap_1`), 4 nervuras horizontais de cada lado da caixa redutora e 4 aletas verticais da base (`Gearbox_Rest`) em laranja **`#ff6b1a`**.
+  - **27 parafusos M4 cabeça chata Phillips** (`Ø6,4 mm`, grafite escuro) encaixados nas 3 tampas (12), laterais da estrutura (7), traseira da caixa redutora (4) e laterais `±X` da caixa redutora (4).
+  - `elo_esteira` e `pino_esteira`: correia preta com **25 elos + 25 pinos** sincronizados via `InstancedMesh` (apenas 2 draw calls) e velocidade linear calibrada (`0.18`, ~5,5 RPM no eixo motriz).
   - Suporte em L e câmera `CAM-01` em laranja **`#ff6b1a`** com lente, LED de status, feixe óptico pulsante e moldura da zona de leitura.
-  - Peças inspecionadas (`triangle`, `square`, `circle` em `black`, `red`, `white`) com geometria extrudada chanfrada, contorno claro para peças pretas, halo vermelho pulsante para defeitos e **fade-out suave** no final da esteira com liberação de memória (`dispose()`).
-- Limpeza do `esteira-3d/src/style.css` (`13 KB` → `2,2 KB`), removendo todo CSS morto da antiga página standalone.
-- Alinhado `parseVisionPiece` no `esteira-3d` para aceitar exatamente as mesmas chaves JSON do `fn_scada_core` no Node-RED (`class`, `classe`, `tag`, `label`, `objeto`, `peca`, `cor_poligono`, `resultado`, `status`).
+  - Peças inspecionadas (`triangle`, `square`, `circle` em `black`, `red`, `white`) com geometria extrudada chanfrada, contorno claro para peças pretas, halo vermelho pulsante para defeitos e **fade-out suave** no final da esteira com `dispose()` de memória.
+- Limpeza do `esteira-3d/src/style.css` (`13 KB` → `2,2 KB`) e remoção de docs obsoletos (`esteira-3d/README.md` e `INTEGRATION.md`).
+- MQTT padronizado apenas em **`linha/visao`** e **`linha/esteira/comando`** (legado `linha/inspecao` e `/box` removidos).
 
 ### D. Contrato MQTT & Ponte Serial Resiliente
 - Criado `docs/CONTRATO_MQTT_VISAO.md` focado no fluxo único em **`linha/visao`** (`class`, `timestamp`, `confidence`) + `linha/esteira/comando`, fluxo de intertravamento e exemplo pronto em Python (`paho-mqtt`).
@@ -94,8 +94,8 @@ Este documento resume **o que veio na versão `v2.2`**, **como o projeto está a
 
 ## 4. Checklist de Pendências (Próximos Passos)
 
-- [x] **Substituir o modelo 3D pelo definitivo leve (`.glb`):** 24 `.stl` originais otimizados e consolidados em `esteira-3d/public/models/esteira.glb` (`227,6 KB`, `12.844` triângulos), com eixo Y para cima, base em `Y = 0`, sem peças internas ocultas, `InstancedMesh` nos elos/pinos e cores alumínio/cinza claro + correia preta.
-- [ ] **Validar o contrato MQTT (`docs/CONTRATO_MQTT_VISAO.md`) com o responsável da visão computacional** (confirmar IP, tópico `linha/visao`, chave `"class"` e debounce entre peças).
+- [x] **Substituir o modelo 3D pelo definitivo leve (`.glb`):** 24 `.stl` originais otimizados e consolidados em `esteira-3d/public/models/esteira.glb` (`311,1 KB`, `17.200` triângulos), preto fosco + laranja `#ff6b1a`, 27 parafusos M4 Phillips, 25 elos/pinos `InstancedMesh` e velocidade calibrada.
+- [x] **Validar o contrato MQTT (`docs/CONTRATO_MQTT_VISAO.md`) com o responsável da visão computacional:** integração ao vivo confirmada via `esp32cam-vision` publicando JSON em `linha/visao` na porta `1883`.
 - [ ] **Adicionar o diagrama elétrico atualizado** na pasta `docs/` (o antigo foi removido).
 - [ ] **Criar repositório privado no GitHub** e publicar a primeira **Release** (`.zip` definitivo).
 

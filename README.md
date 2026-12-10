@@ -10,11 +10,11 @@ Guia prático de instalação, montagem elétrica, gravação de firmware, confi
 
 - `docker-compose.yml` — Containers do **Mosquitto** (`1883` TCP / `9001` WebSocket), **Node-RED** (`1880`) e **Esteira 3D** (`8085`, embutida no SCADA).
 - `nodered/` — `Dockerfile` e pasta `data/` com os fluxos do supervisório **A.M.B.E.R.** (`flows.json`) e configurações (`settings.js`).
-- `esteira-3d/` — Visualizador 3D em Three.js/Vite carregado em modo embutido dentro do painel SCADA.
+- `esteira-3d/` — Visualizador 3D em Three.js/Vite com modelo único otimizado (`public/models/esteira.glb`, preto fosco + laranja `#ff6b1a`, `InstancedMesh`, fade-out suave e velocidade calibrada), carregado em modo embutido no SCADA.
 - `mosquitto/config/mosquitto.conf` — Configuração do broker MQTT para rede local isolada (sem autenticação).
 - `esp32/esteira_atuador/` — Projeto **PlatformIO** com o firmware do ESP32 (`src/main.cpp`).
-- `esp32/serial_mqtt_bridge.py` — Ponte USB Serial ↔ MQTT (dispensa senha de Wi-Fi no ESP32).
-- `docs/` — Pasta reservada para a documentação elétrica atualizada *(diagrama antigo removido para substituição)*.
+- `esp32/serial_mqtt_bridge.py` — Ponte USB Serial ↔ MQTT com reconexão automática controlada (dispensa senha de Wi-Fi no ESP32).
+- `docs/` — Contrato oficial da visão computacional ([CONTRATO_MQTT_VISAO.md](docs/CONTRATO_MQTT_VISAO.md)) e pasta reservada para o diagrama elétrico atualizado.
 - `CHANGELOG.md` — Contexto completo das mudanças, correções e checklist de próximos passos.
 
 ---
@@ -88,6 +88,7 @@ Com o ESP32 plugado no USB, inicie a ponte informando a porta `COM` correta (pad
 python -u esp32\serial_mqtt_bridge.py COM15
 ```
 - A ponte detecta o IP da placa de rede do PC e conecta no Mosquitto do Docker (evitando conflito caso exista outro serviço local em `localhost:1883`).
+- Possui **reconexão automática controlada** (backoff progressivo `2s → 10s`, limite de 5 tentativas sem loop infinito) caso o cabo USB seja desconectado temporariamente.
 - Mantenha este terminal aberto durante a operação.
 - Teste no SCADA: clique em **INICIAR** → o LED azul do ESP32 acende, o relé `K1` atraca e o motor gira.
 
@@ -123,38 +124,36 @@ O resultado deve ser `TcpTestSucceeded : True`.
 
 ---
 
-## 7. Tópicos MQTT e Integração com Outro PC
+## 7. Tópicos MQTT e Integração com a Visão Computacional
 
-> **⚠️ Atenção (pendente de confirmação):** Os nomes exatos dos tópicos e payloads abaixo estão mantidos exatamente como na `v2.2` e aguardam alinhamento final com o responsável pela visão computacional.
+Contrato oficial completo em [`docs/CONTRATO_MQTT_VISAO.md`](docs/CONTRATO_MQTT_VISAO.md).
 
-| Direção | Tópico | Payloads Aceitos | Comportamento |
+| Direção | Tópico | Payload | Comportamento |
 | :--- | :--- | :--- | :--- |
-| Visão / Outro PC → Broker | `linha/visao` | JSON `{"class":"white-triangle","id":"...","timestamp":"..."}` *(ou texto `"white-triangle"`)* | Avalia a peça pelo **Filtro de Peças Permitidas** ao vivo no SCADA; exibe na esteira 3D e trava a linha (`PARAR`) se bloqueada |
-| Visão / Testes → Broker | `linha/inspecao` | `conforme` / `nao_conforme` *(ou JSON `{"status":"..."}`)* | `conforme` contabiliza e mantém rodando; `nao_conforme` dispara alarme e **trava** a esteira (`PARAR`) |
-| SCADA / Outro PC → Atuador | `linha/esteira/comando` | `LIGAR` / `PARAR` *(retain=true)* | Liga/destrava ou para o relé `K1`, o motor de passo e a esteira 3D |
+| Visão → Broker | `linha/visao` | `{"class":"white-triangle","confidence":0.96,"timestamp":"..."}` *(retain=false)* | Avalia a peça pelo **Filtro de Peças Permitidas** ao vivo no SCADA; exibe na esteira 3D e trava a linha (`PARAR`) se bloqueada |
+| SCADA → Atuador / 3D | `linha/esteira/comando` | `LIGAR` / `PARAR` *(retain=true)* | Liga/destrava ou para o relé `K1`, o motor de passo e a esteira 3D |
 
-### Exemplo em Python para o outro PC publicar:
+### Exemplo em Python para a visão computacional publicar:
 ```powershell
 pip install --user paho-mqtt
 ```
 ```python
 import json
+from datetime import datetime, timezone
 import paho.mqtt.publish as publish
 
 BROKER = "<IP_DESTE_PC>"
 
-# Publicando peça classificada pela visão:
-payload = json.dumps({"class": "white-triangle"})
-publish.single("linha/visao", payload, hostname=BROKER, port=1883)
-
-# Ou publicando resultado direto:
-# publish.single("linha/inspecao", "conforme", hostname=BROKER, port=1883)
-# publish.single("linha/inspecao", "nao_conforme", hostname=BROKER, port=1883)
+payload = json.dumps({
+    "class": "white-triangle",
+    "confidence": 0.96,
+    "timestamp": datetime.now(timezone.utc).isoformat()
+})
+publish.single("linha/visao", payload, hostname=BROKER, port=1883, qos=1, retain=False)
 ```
 
 ### Teste rápido local via Docker:
 ```powershell
-docker exec linha_mosquitto mosquitto_pub -t "linha/inspecao" -m "conforme"
-docker exec linha_mosquitto mosquitto_pub -t "linha/inspecao" -m "nao_conforme"
+docker exec linha_mosquitto mosquitto_pub -t "linha/visao" -m '{"class":"white-triangle"}'
 docker exec -it linha_mosquitto mosquitto_sub -t "linha/#" -v
 ```

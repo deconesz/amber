@@ -133,47 +133,46 @@ const brushedTex = createBrushedMetalTexture();
 
 // ==================== MATERIAIS ====================
 const materials = {
-  aluminum: new THREE.MeshStandardMaterial({
-    color: 0x9aa5b2,
+  bodyBlack: new THREE.MeshStandardMaterial({
+    color: 0x1d2129,
     map: brushedTex,
-    roughnessMap: brushedTex,
+    roughness: 0.54,
+    metalness: 0.18,
+    flatShading: true
+  }),
+  accentOrange: new THREE.MeshStandardMaterial({
+    color: 0xff6b1a,
+    roughness: 0.4,
+    metalness: 0.06,
+    flatShading: true
+  }),
+  steel: new THREE.MeshStandardMaterial({
+    color: 0x2d3440,
     roughness: 0.42,
     metalness: 0.62,
     flatShading: true
   }),
-  steel: new THREE.MeshStandardMaterial({
-    color: colorPalette.steel,
-    roughness: 0.42,
-    metalness: 0.68,
-    flatShading: true
-  }),
   belt: new THREE.MeshStandardMaterial({
-    color: colorPalette.belt,
-    roughness: 0.78,
+    color: 0x15181e,
+    roughness: 0.76,
     metalness: 0.06,
     flatShading: true
   }),
   pin: new THREE.MeshStandardMaterial({
-    color: colorPalette.pin,
-    roughness: 0.58,
-    metalness: 0.25,
-    flatShading: true
-  }),
-  blackCap: new THREE.MeshStandardMaterial({
-    color: 0x16191f,
-    roughness: 0.72,
-    metalness: 0.08,
+    color: 0x1b1f26,
+    roughness: 0.62,
+    metalness: 0.16,
     flatShading: true
   }),
   screwSteel: new THREE.MeshStandardMaterial({
-    color: 0x9ca7b4,
-    roughness: 0.4,
-    metalness: 0.56,
+    color: 0x525c6b,
+    roughness: 0.38,
+    metalness: 0.55,
     flatShading: true
   }),
   screwSlot: new THREE.MeshStandardMaterial({
-    color: 0x2a323e,
-    roughness: 0.8,
+    color: 0x12161c,
+    roughness: 0.85,
     metalness: 0.05,
     flatShading: true
   }),
@@ -213,7 +212,8 @@ const {
 
 const span = rightX - leftX;
 const loopLength = 2 * span + 2 * Math.PI * radius;
-const BELT_SPEED = 0.65;
+// Velocidade linear calibrada para acionamento de baixa rotação (~5,5 RPM no eixo motriz)
+const BELT_SPEED = 0.18;
 
 function pointOnBelt(distance) {
   let d = ((distance % loopLength) + loopLength) % loopLength;
@@ -283,7 +283,7 @@ const cargoShapes = ["triangle", "square", "circle"];
 
 async function loadConveyorGlb() {
   const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync("/models/esteira.glb?v=2.11");
+  const gltf = await loader.loadAsync("/models/esteira.glb?v=2.18");
 
   let flightGeo = null;
   let pinGeo = null;
@@ -301,8 +301,9 @@ async function loadConveyorGlb() {
       return;
     }
 
-    let mat = materials.aluminum;
-    if (name.includes("transmissao")) mat = materials.steel;
+    let mat = materials.bodyBlack;
+    if (name.includes("destaques_laranja")) mat = materials.accentOrange;
+    else if (name.includes("transmissao")) mat = materials.steel;
     else if (name.includes("parafusos_m4")) mat = materials.screwSteel;
     else if (name.includes("parafusos_fenda")) mat = materials.screwSlot;
 
@@ -312,14 +313,14 @@ async function loadConveyorGlb() {
     mesh.castShadow = !isScrewPart;
     mesh.receiveShadow = !name.includes("parafusos_fenda");
 
-    // Textura escovada na estrutura, tampas e plugs; arestas sutis apenas na estrutura principal
-    if (name === "estrutura" || name === "plugs_estrutura" || name === "tampas_pretas") {
+    // Textura sutil na estrutura preta; arestas sutis para destacar as quinas no fundo escuro
+    if (name === "estrutura" || name === "plugs_estrutura") {
       applyBoxUVs(obj.geometry);
     }
     if (name === "estrutura") {
       const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(obj.geometry, 32),
-        new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.32 })
+        new THREE.EdgesGeometry(obj.geometry, 34),
+        new THREE.LineBasicMaterial({ color: 0x3b4657, transparent: true, opacity: 0.42 })
       );
       mesh.add(edges);
     }
@@ -354,19 +355,19 @@ function buildGearboxBadge() {
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
 
-  // Gravação a laser discreta e nítida direto sobre o alumínio escovado
+  // Gravação a laser clara + laranja sobre o topo preto fosco da caixa redutora
   ctx.clearRect(0, 0, 512, 256);
-  ctx.strokeStyle = "rgba(24, 32, 44, 0.55)";
+  ctx.strokeStyle = "rgba(255, 107, 26, 0.55)";
   ctx.lineWidth = 4;
   ctx.strokeRect(18, 22, 476, 212);
 
-  ctx.fillStyle = "rgba(18, 24, 34, 0.88)";
+  ctx.fillStyle = "rgba(248, 250, 252, 0.92)";
   ctx.font = "800 72px 'DM Sans', 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("A.M.B.E.R.", 256, 114);
 
-  ctx.fillStyle = "rgba(30, 41, 59, 0.72)";
+  ctx.fillStyle = "rgba(255, 107, 26, 0.9)";
   ctx.font = "600 26px 'DM Mono', monospace";
   ctx.fillText("1:3 DRIVE UNIT", 256, 178);
 
@@ -630,43 +631,13 @@ function setRunning(next) {
 
 // ==================== MQTT & INTEGRAÇÃO ====================
 const TOPIC_COMANDO = "linha/esteira/comando";
-const TOPIC_INSPECAO = "linha/inspecao";
 const TOPIC_VISAO = "linha/visao";
-const NAO_CONFORME_VALS = new Set(["nao_conforme", "naoconforme", "reprovado", "defeito", "nok", "0", "false"]);
-const CONFORME_VALS = new Set(["conforme", "aprovado", "ok", "1", "true"]);
 let mqttClient = null;
-
-function parseColor(input) {
-  if (typeof input !== "string") return null;
-  const value = input.trim().toLowerCase();
-  if (cargoColors.includes(value)) return value;
-  if (!/^#?[0-9a-f]{6}$/i.test(value)) return null;
-  return Number.parseInt(value.replace("#", ""), 16);
-}
-
-function normalizeText(text) {
-  return String(text || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[\s-]+/g, "_");
-}
 
 function parseVisionPiece(raw, data) {
   let tag = "";
   if (data && typeof data === "object") {
-    tag =
-      data.class ||
-      data.classe ||
-      data.tag ||
-      data.label ||
-      data.objeto ||
-      data.peca ||
-      data.cor_poligono ||
-      data.resultado ||
-      data.status ||
-      "";
+    tag = data.class || data.classe || "";
   } else {
     tag = raw;
   }
@@ -706,40 +677,6 @@ function handleMqttMessage(topic, payloadBuffer) {
       addCargo({ shape: piece.shape, color: piece.color, x: cameraX, z: centerZ });
       triggerCameraFlash(false);
     }
-    return;
-  }
-
-  if (topic === TOPIC_INSPECAO) {
-    const statusRaw =
-      data && typeof data === "object"
-        ? data.status || data.resultado || data.classe || data.estado || ""
-        : raw;
-    const norm = normalizeText(statusRaw);
-    if (NAO_CONFORME_VALS.has(norm)) {
-      addCargo({ shape: "square", color: "red", x: cameraX, z: centerZ, defective: true });
-      triggerCameraFlash(true);
-      setRunning(false);
-    } else if (CONFORME_VALS.has(norm)) {
-      addCargo({ shape: "circle", color: "white", x: cameraX, z: centerZ });
-      triggerCameraFlash(false);
-    }
-    return;
-  }
-
-  const action =
-    typeof data === "string"
-      ? data.toLowerCase()
-      : String(data && typeof data === "object" ? data.action || data.command || "" : "").toLowerCase();
-  if (["start", "run", "on", "ligar", "iniciar"].includes(action)) setRunning(true);
-  if (["stop", "off", "parar", "desligar"].includes(action)) setRunning(false);
-
-  const type =
-    data && typeof data === "object" ? String(data.type || data.action || "").toLowerCase() : String(data).toLowerCase();
-  if (["box", "caixa", "piece", "peça"].includes(type) || topic.toLowerCase().endsWith("/box")) {
-    addCargo({
-      shape: data && typeof data === "object" ? data.shape : undefined,
-      color: parseColor(data && typeof data === "object" ? data.color : undefined)
-    });
   }
 }
 
